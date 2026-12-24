@@ -47,3 +47,6 @@ No OCR, multi-turn memory, multilingual guarantee, authentication or public depl
 
 ## Demo (2–4 min)
 Show architecture, upload Sound.pdf, ask three questions with different diagrams, demonstrate refusal and injection handling, explain measured tuning results and one limitation. Test a fresh clone before submitting.
+
+## Demo Video
+[Watch Demo](https://drive.google.com/file/d/1LqVgv_Hw72gUSdnJX5AO_JZIQuudzM0D/view?usp=sharing)
