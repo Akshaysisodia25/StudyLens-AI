@@ -6,6 +6,10 @@ The [Assignment 1 chapter tutor](#assignment-1--run-on-macos) is still available
 
 ## Assignment 2 · Google Drive Q&A
 
+**[Watch the Assignment 2 demo on Google Drive](https://drive.google.com/file/d/1QlohY8yu7SmuWOFxgwj2tD8md4rSnbtv/view?usp=sharing)** · 1 min 2 sec · Silent with on-screen captions
+
+The demo shows how to sync Drive, select NCERT Class 11 Physics Chapter 9, *Mechanical Properties of Fluids*, and check citations for answers about Pascal’s law and viscosity. It also shows how StudyLens handles a question outside the chapter. Adding this PDF to the eight Nimbus documents below brought the demo index to **9 documents and 128 chunks**.
+
 ### What the live test showed
 
 A live Google Drive sync returned HTTP 200 with `dry_run: false`. StudyLens indexed **8 documents into 37 chunks**. A repeat sync reused all 8 documents. The five skipped files were a scanned PDF, an encrypted PDF, a corrupt PDF, an empty text file and a PNG. The live run used the NumPy fallback and DOCX originals. FAISS and native Google Docs export were not exercised in that run.
