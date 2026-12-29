@@ -3,3 +3,8 @@ __pycache__/
 .pytest_cache/
 .env
 data/topics/
+
+data/drive-*.sqlite*
+*service-account*.json
+credentials.json
+.venv-drive/

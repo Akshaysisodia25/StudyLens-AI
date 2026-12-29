@@ -1,3 +1,4 @@
+from .api.drive import router as drive_router
 import tempfile, uuid
 from pathlib import Path
 import httpx, numpy as np
@@ -7,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import config as C, extract, chunker, llm, store, rag, images
 app = FastAPI(title='StudyLens AI')
+app.include_router(drive_router)
 app.mount('/static', StaticFiles(directory=C.ROOT/'static'), name='static')
 
 @app.exception_handler(httpx.HTTPError)

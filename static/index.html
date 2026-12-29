@@ -1,1 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StudyLens AI</title><link rel="stylesheet" href="/static/style.css"></head><body><aside><h2>StudyLens<span> AI</span></h2><p class="muted">Your chapter, explained.</p><label for="pdf">CHAPTER LIBRARY</label><input id="pdf" type="file" accept=".pdf"><button id="upload">Upload chapter</button><p id="status" role="status">No chapter loaded</p><hr><p class="muted">Answers are based on your uploaded material. Diagrams appear when relevant.</p><a href="/docs">API documentation ↗</a></aside><main><header><strong>AI Tutor</strong><span id="mode">Local workspace</span></header><section id="messages" aria-live="polite"><div class="welcome"><small>LEARN AT YOUR PACE</small><h1>What would you like<br>to understand today?</h1><p>Upload a chapter and ask anything about it.</p><div class="suggestions"><button data-q="How is sound produced?">How is sound produced?</button><button data-q="How do we produce voice?">How do we produce voice?</button><button data-q="What is an echo?">What is an echo?</button></div></div></section><form id="chat"><input id="question" placeholder="Ask about your chapter…" maxlength="500" disabled autocomplete="off"><button id="send" disabled>Send ↑</button></form><footer>StudyLens can make mistakes. Verify answers against your chapter.</footer></main><script src="/static/script.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudyLens · Chapter tutor</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/scene.js"></script>
+<script defer src="/static/script.js"></script>
+</head>
+<body>
+<canvas id="landscape" aria-hidden="true"></canvas>
+<div class="haze"></div>
+<svg class="birds" aria-hidden="true" viewBox="0 0 150 75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+<path d="M5 40q9-2 15 5 4-10 15-12M54 13q10 0 16 7 7-9 17-9M95 46q6-1 10 4 4-6 11-6M45 62q6-1 9 3 4-6 10-6"/>
+</svg>
+<header>
+<a class="brand" href="/"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3"><circle cx="17" cy="17" r="13"/><path d="m27 27 9 9" stroke-linecap="round"/><path d="M17 7Q18 16 27 17Q18 18 17 27Q16 18 7 17Q16 16 17 7" fill="currentColor" stroke="none"/></svg>StudyLens</a>
+<nav><a href="/" id="tutor"><i data-icon="book"></i>Chapter tutor</a><a href="/drive" id="drive"><i data-icon="drive"></i>Drive Q&amp;A</a></nav>
+<div class="actions"><button id="reset" class="round" title="Clear conversation" aria-label="Clear conversation" hidden><i data-icon="plus"></i></button>
+<button id="theme" class="round" aria-label="Switch to night" title="Switch to night"><i data-icon="moon"></i></button>
+<button id="library"><i data-icon="folder"></i> Sources</button></div>
+</header>
+<main>
+<section id="welcome">
+<h1>What are we<br class="mobile"> <em>learning?</em></h1>
+<p id="intro">Drop in a PDF and explore it one question at a time.</p>
+</section>
+<section id="messages" role="log" aria-label="Conversation" hidden></section>
+<form id="chat">
+<textarea id="question" aria-label="Ask a question" placeholder="Ask about your chapter…" maxlength="500" rows="2" required></textarea>
+<div class="toolbar">
+<button type="button" id="attach"><i data-icon="clip"></i><span>Upload PDF</span></button>
+<span id="hint">Up to 20 MB</span>
+<button id="send" aria-label="Send question" title="Send question"><i data-icon="arrow"></i></button>
+</div>
+</form>
+<div id="status" role="status" hidden></div>
+<div id="ideas"></div>
+</main>
+<footer><span id="mode">Local workspace</span><span>Check answers against your sources.</span><button id="motion" aria-label="Pause motion" title="Pause motion"><i data-icon="pause"></i></button></footer>
+<input type="file" id="pdf" accept=".pdf,application/pdf" hidden>
+<dialog aria-labelledby="sourceTitle">
+<div class="row"><h2 id="sourceTitle">Sources</h2><button class="round" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+<p id="summary"></p>
+<button id="load"><i data-icon="plus"></i><span>Upload PDF</span></button>
+<label id="filterLabel" hidden>Search one file<input id="filter" maxlength="255" placeholder="Exact filename or leave blank"></label>
+<div id="report"></div>
+<a href="/docs">API documentation ↗</a>
+</dialog>
+</body></html>
