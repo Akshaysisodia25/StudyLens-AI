@@ -74,7 +74,20 @@ function lock(value){
   $('ideas').querySelectorAll('button').forEach(b=>b.disabled=value)
 }
 async function request(url,options){
-  const response=await fetch(url,options)
+  let response
+  try {
+    response=await fetch(url,options)
+  } catch {
+    try {
+      const health=await fetch('/health',{cache:'no-store'})
+      if(!health.ok) throw Error()
+    } catch {
+      $('mode').textContent='Server offline'
+      throw Error('StudyLens is offline. Open Start-StudyLens.command in the project folder, then reload this page.')
+    }
+    throw Error('Connection interrupted. Please retry. Your saved documents are still available.')
+  }
+  if($('mode').textContent==='Server offline') $('mode').textContent='Local workspace'
   const result=await response.json()
   if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Check your request and try again.')
   return result

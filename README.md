@@ -1,70 +1,109 @@
 # StudyLens AI
-Local PDF tutor built with FastAPI, PyMuPDF, NumPy and Ollama. Upload a chapter, retrieve relevant text, generate a grounded answer and optionally select one supplied diagram.
+
+**Assignment 2 · Google Drive Q&A** lets you ask a question across a shared Drive folder and see which files support the answer. StudyLens runs on your computer. Google Drive supplies the documents, and Ollama runs the embedding and answer models locally.
+
+The [Assignment 1 chapter tutor](#assignment-1--run-on-macos) is still available at `/`. Its [demo video](https://drive.google.com/file/d/1LqVgv_Hw72gUSdnJX5AO_JZIQuudzM0D/view?usp=sharing) covers the original PDF workflow.
 
 ## Assignment 2 · Google Drive Q&A
 
-The original chapter tutor remains at /. Open [Drive Q&A](http://127.0.0.1:8000/drive) after starting the server. Use one local server per trusted user. No login or per-user Drive permissions are implemented.
+### What the live test showed
 
-### Setup
+A live Google Drive sync returned HTTP 200 with `dry_run: false`. StudyLens indexed **8 documents into 37 chunks**. A repeat sync reused all 8 documents. The five skipped files were a scanned PDF, an encrypted PDF, a corrupt PDF, an empty text file and a PNG. The live run used the NumPy fallback and DOCX originals. FAISS and native Google Docs export were not exercised in that run.
 
-Use Python 3.12 and Ollama. From the repository root, create a fresh environment if needed.
+| Question | Observed answer | Source |
+| --- | --- | --- |
+| What is our refund policy? | Customers may request a refund within 14 days of delivery. | `Refund_Policy.pdf` |
+| What should I do if I lose my laptop? | Report a lost or stolen laptop to the IT helpdesk within 2 hours. | `IT_Security_SOP.txt` |
+| What is our stock option policy? | I couldn't find that in the synced documents. | None |
+
+These examples use the fictional Nimbus Retail data before the sample policy update. The model can vary its wording.
+
+### Run from a fresh clone
+
+Use Python 3.12, Git and Ollama. Start the Ollama app or run `ollama serve` in a separate terminal.
 
 ```bash
+git clone https://github.com/Akshaysisodia25/StudyLens-AI.git
+cd StudyLens-AI
 python3.12 -m venv .venv-drive
 source .venv-drive/bin/activate
 python -m pip install -r requirements.txt
-# Start ollama serve in a separate terminal if needed.
 ollama pull nomic-embed-text
 ollama pull llama3.2:3b
 ```
 
-1. Enable the Google Drive API in your Google Cloud project. Create a service account and keep its JSON key outside this repository. Never commit or paste it into chat.
-2. Create Nimbus_RAG_Test in Drive. Upload the contents of drive_upload with subfolders intact. Convert Compliance_Policy and Leave_Policy to native Google Docs and remove the two DOCX originals. Keep sync_changes outside this folder.
-3. Give the service account email Viewer access to the test folder. Use only fictional data. The connector skips Archive and Restricted by folder name. This convention does not enforce access control.
-4. Set the two values below. The folder ID is the part after /folders/ in the URL.
+### Connect a Drive folder
+
+1. Enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) in your Google Cloud project. Create a dedicated service account without project roles. Store its JSON credential outside the repository, for example at `~/.config/studylens/service-account.json`. Never commit credentials.
+2. Create a folder named `Nimbus_RAG_Test` in Google Drive. From the assignment ZIP, upload the **contents** of `drive_upload/` with subfolders intact. Keep `sync_changes/` separate. To test native Docs export, save the two DOCX files as Google Docs and move the originals outside the synced folder.
+3. Share only the test folder with the service account email as **Viewer**. The account can read files in its subfolders. StudyLens skips directories named `Archive` and `Restricted` during indexing. Keep sensitive files outside the shared folder.
+4. Copy the folder ID from the part of the Drive URL after `/folders/`. Set the values below in the terminal with the virtual environment active.
 
 ```bash
 unset NIMBUS_ZIP FAKE_MODELS
 export GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/studylens/service-account.json"
 export DRIVE_FOLDER_ID="replace_with_folder_id"
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8011
 ```
 
-Click **Sync documents**, then ask a question. Alternatively run these commands from a second terminal.
+On macOS you can run `./Start-StudyLens.command` instead of the last command after setting the variables. It opens the browser automatically. Keep the terminal open. Press Control-C to stop the server.
+
+Open [Drive Q&A](http://127.0.0.1:8011/drive), click **Sync documents**, then choose **Refund policy**. Open **Sources** to review skipped files or restrict a question to one exact filename. Run sync again after editing, renaming or removing files in Drive.
+
+### API examples
+
+Run these in a second terminal while the server is running. [Interactive API documentation](http://127.0.0.1:8011/docs) lists the request fields.
 
 ```bash
-curl -X POST http://127.0.0.1:8000/sync-drive
-curl http://127.0.0.1:8000/ask -H 'Content-Type: application/json' -d '{"query":"What is our refund policy?"}'
-curl http://127.0.0.1:8000/ask -H 'Content-Type: application/json' -d '{"query":"When are supplier deliveries?","file_name":"Supplier_Email.txt"}'
+curl http://127.0.0.1:8011/health
+curl -X POST http://127.0.0.1:8011/sync-drive
+curl http://127.0.0.1:8011/ask -H 'Content-Type: application/json' -d '{"query":"What is our refund policy?"}'
+curl http://127.0.0.1:8011/ask -H 'Content-Type: application/json' -d '{"query":"When are supplier deliveries?","file_name":"Supplier_Email.txt"}'
 ```
 
-Expected answers from the sample documents, pending live model verification
+Example response from `POST /ask`
 
 ```json
-{"answer":"Customers can request refunds within 14 days of delivery. Items must be unused and in their original packaging. Perishables and gift cards are excluded. Approved refunds go to the original payment method within 7 working days with no restocking fee.","sources":["Refund_Policy.pdf"]}
-{"answer":"Deliveries arrive every Tuesday and Friday.","sources":["Supplier_Email.txt"]}
+{
+  "answer": "Customers may request a refund within 14 days of delivery.",
+  "sources": ["Refund_Policy.pdf"]
+}
 ```
 
-For the second sync, upload the replacement PDF as a new version of the current refund policy, rename the IT SOP to SOP-SEC-014.txt and trash the leave policy. Sync again and verify the 10-day window, new filename and absence of leave results.
+### How the pipeline works
 
-### Local checks
+| Stage | Implementation |
+| --- | --- |
+| Connect | [Drive connector](app/connectors/drive.py) uses read-only authentication, paginated folder listings, downloads and Google Docs text export. |
+| Parse | [Document processing](app/processing/documents.py) extracts PDF pages, DOCX paragraphs and UTF-8 or Latin-1 text. Chunks contain up to 180 words with 30 words of overlap, preferring sentence boundaries. |
+| Embed | [Batch embedding](app/embedding/batch.py) sends up to 32 passages at a time to Nomic Embed Text through Ollama. |
+| Store and sync | [SQLite storage](app/search/library.py) persists text, normalized vectors, document ID, filename, page, revision and source. Sync compares revisions, replaces changed content and removes missing documents after a successful listing. |
+| Retrieve | Search builds an in-memory FAISS inner-product index per query, with NumPy as a fallback. Keyword overlap reranks candidates. Up to four hits must meet the similarity floor and fall within 0.10 of the best candidate similarity. |
+| Answer | [FastAPI routes](app/api/drive.py) return answers from [Ollama](app/llm.py) using Llama 3.2 3B. The model returns structured JSON. StudyLens checks citation IDs against the retrieved records and refuses unsupported answers. |
+
+### Reproduce the offline checks
+
+The assignment ZIP is supplied separately. Adjust the local path as needed.
 
 ```bash
 python -m pytest -q
 python -m scripts.check_nimbus "$HOME/Downloads/nimbus_sample_data.zip"
-# Optional offline UI, without Google or Ollama
-FAKE_MODELS=1 NIMBUS_ZIP="$HOME/Downloads/nimbus_sample_data.zip" python -m uvicorn app.main:app
 ```
 
-NIMBUS_ZIP overrides Drive. Omit FAKE_MODELS to run the ZIP with real Ollama models. Offline mode returns keyword excerpts only. The supplied ZIP produced 37 chunks across 8 documents, 5 skipped files, and 8 reused documents on repeat sync. All 11 source/refusal checks and simulated changes passed offline. These checks do not measure LLM accuracy or validate live Drive authentication.
+The test suite passed all 7 tests. The [Nimbus check](scripts/check_nimbus.py) verified 11 source or refusal cases and simulated an edit, rename and deletion. To repeat those changes in Drive, upload the replacement refund PDF as a new version, rename the IT SOP to `SOP-SEC-014.txt`, and move the leave policy to trash. Sync and verify the 10-day refund window, new citation name and removal of leave results.
 
-### Architecture and limitations
+For a separate offline preview, use a free port. This mode returns keyword excerpts without connecting to Google or running the LLM.
 
-- app/connectors/drive.py lists folders recursively with pagination, downloads binary files and exports native Docs as plain text. The ZIP adapter reads only drive_upload.
-- app/processing/documents.py extracts PDF pages, DOCX paragraphs and UTF-8 or Latin-1 text. It keeps line breaks and splits near sentence ends at up to 180 words with 30 words of overlap. Locked, corrupt, empty, scanned and unsupported files are reported. No OCR. Filtering known injection phrases is only a partial defense.
-- app/embedding/batch.py sends batches of up to 32 chunks to Ollama. app/search/library.py persists normalized vectors, text, page, file name, source, ID and revision in SQLite. Successful syncs replace changed revisions and remove missing files. Failed listings roll back. Cached content remains available until the next successful sync, including after permission changes. Delete local drive-*.sqlite files with the server stopped to purge cached text.
-- app/api/drive.py exposes sync and query routes. Search filters by optional exact filename, builds a FAISS inner-product index in memory per query, and reranks with keyword overlap. NumPy provides a fallback if FAISS is unavailable. This approach targets small folders. The four best candidates above MIN_SIM are sent to Ollama. Only cited record IDs within the retrieved set are accepted. Check answers against the originals.
-- Run a single worker. Keep the server on loopback. No public deployment, scheduled sync or credential storage in the browser.
+```bash
+FAKE_MODELS=1 NIMBUS_ZIP="$HOME/Downloads/nimbus_sample_data.zip" python -m uvicorn app.main:app --port 8000
+```
+
+### Troubleshooting and limits
+
+- **Server offline** — restart the server and use the same port as the browser. Check `/health`. For live mode, confirm `dry_run` is false and the sync result reports `gdrive`. Setting `NIMBUS_ZIP` overrides Google Drive.
+- **Sync failed** — check the folder ID, Viewer permission, credential path, network access and Ollama models. Run `ollama list` to check both models.
+- **Privacy** — run one worker on loopback for one trusted user. There is no per-user authorization. Previously synced text remains available until a successful resync. To purge the cache, stop the server and remove its `data/drive-*.sqlite` database.
+- **Scope** — manual sync, small folders and text-based documents. No OCR. Injection filtering and citation checks cannot guarantee correct answers. Verify important claims in the cited files.
 
 ## Assignment 1 · Run on macOS
 Install Python 3.10+ and Ollama. If needed: `brew install ollama`. Run `ollama serve` in a separate terminal unless already running.

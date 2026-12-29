@@ -8,3 +8,5 @@ data/drive-*.sqlite*
 *service-account*.json
 credentials.json
 .venv-drive/
+
+.local-drive/

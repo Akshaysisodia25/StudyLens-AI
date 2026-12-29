@@ -18,6 +18,16 @@ def embed(texts):
 def chat(system, user, *, json_mode=False):
     if C.FAKE:
         return '[Dry run only — not an AI answer] ' + user.split('QUESTION:', 1)[0][:400]
-    r = httpx.post(C.URL + '/api/chat', json={'model': C.CHAT, **({'format': 'json'} if json_mode else {}), 'stream': False, 'options': {'temperature': .2, 'num_ctx': 4096}, 'messages': [{'role':'system','content':system},{'role':'user','content':user}]}, timeout=180)
+    payload = {'model': C.CHAT, 'stream': False,
+               'options': {'temperature': 0 if json_mode else .2, 'num_ctx': 4096},
+               'messages': [{'role':'system','content':system},{'role':'user','content':user}]}
+    if json_mode:
+        payload['format'] = {
+            'type': 'object',
+            'properties': {'answer': {'type':'string'},
+                           'citations': {'type':'array', 'items': {'type':'integer'}}},
+            'required': ['answer', 'citations']
+        }
+    r = httpx.post(C.URL + '/api/chat', json=payload, timeout=180)
     r.raise_for_status()
     return r.json()['message']['content'].strip()
