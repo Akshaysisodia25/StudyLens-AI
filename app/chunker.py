@@ -2,16 +2,18 @@ import re
 HEAD = re.compile(r'^\d{1,2}\.\d(?:\.\d)?\s+[A-Za-z].{2,80}$')
 SENT = re.compile(r'(?<=[.!?])\s+')
 
-def chunk_pages(pages, target_words=140, overlap_words=30):
+def iter_chunks(pages, target_words=140, overlap_words=30):
     if not 0 <= overlap_words < target_words:
         raise ValueError('Invalid overlap')
     chunks, buf = [], []
+    count = 0
     section = 'Introduction'
     fresh = False
     def flush(keep=False):
-        nonlocal buf, fresh
+        nonlocal buf, fresh, count
         if buf and fresh:
-            chunks.append({'id':f'c{len(chunks):03d}', 'text':' '.join(w for w,p in buf), 'pages':sorted({p for w,p in buf}), 'section':section})
+            chunks.append({'id':f'c{count:03d}', 'text':' '.join(w for w,p in buf), 'pages':sorted({p for w,p in buf}), 'section':section})
+            count += 1
         buf = buf[-overlap_words:] if keep and overlap_words else []
         fresh = False
     for page in pages:
@@ -34,5 +36,11 @@ def chunk_pages(pages, target_words=140, overlap_words=30):
             else:
                 para.append(line)
         add(' '.join(para))
+        yield from chunks
+        chunks.clear()
     flush()
-    return chunks
+    yield from chunks
+
+
+def chunk_pages(pages, target_words=140, overlap_words=30):
+    return list(iter_chunks(pages, target_words, overlap_words))

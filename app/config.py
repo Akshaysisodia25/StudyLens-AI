@@ -8,5 +8,5 @@ EMBED = os.getenv('EMBED_MODEL', 'nomic-embed-text')
 MIN_SIM = float(os.getenv('MIN_SIM', '.45'))
 IMG_MIN_SIM = float(os.getenv('IMG_MIN_SIM', '.50'))
 TOP_K = 4
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = 100 * 1024 * 1024
 FAKE = os.getenv('FAKE_MODELS') == '1'

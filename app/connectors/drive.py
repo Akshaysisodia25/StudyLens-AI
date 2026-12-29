@@ -5,6 +5,7 @@ from zipfile import ZipFile
 from pathlib import PurePosixPath
 
 import httpx
+from app.processing.streams import BLOCK
 
 FOLDER = 'application/vnd.google-apps.folder'
 DOC = 'application/vnd.google-apps.document'
@@ -59,17 +60,24 @@ def drive(root):
     with httpx.Client(base_url='https://www.googleapis.com/drive/v3/', timeout=60,
                       headers={'Authorization': 'Bearer ' + auth.token}) as client:
         def download(f):
+            route = f'files/{f.id}'
+            params = {'alt': 'media', 'supportsAllDrives': 'true'}
             if f.native:
-                r = client.get(f'files/{f.id}/export', params={'mimeType': 'text/plain'})
-            else:
-                r = client.get(f'files/{f.id}', params={'alt': 'media', 'supportsAllDrives':'true'})
-            return r.raise_for_status().content
+                route += '/export'
+                params = {'mimeType': 'text/plain'}
+            with client.stream('GET', route, params=params) as response:
+                response.raise_for_status()
+                yield from response.iter_bytes(chunk_size=BLOCK)
         for f in files(client, root):
             yield f, download
 
 
 def sample(path):
     with ZipFile(path) as archive:
+        def download(f):
+            with archive.open(f.id) as stream:
+                yield from iter(lambda: stream.read(BLOCK), b'')
+
         for item in archive.infolist():
             p = PurePosixPath(item.filename)
             if item.is_dir() or 'drive_upload' not in p.parts:
@@ -77,4 +85,4 @@ def sample(path):
             if EXCLUDED.intersection(s.casefold() for s in p.parts):
                 continue
             yield File(item.filename, p.name, str(item.CRC), p.suffix[1:].lower(),
-                       item.file_size), lambda f: archive.read(f.id)
+                       item.file_size), download

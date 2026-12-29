@@ -2,8 +2,8 @@ import re
 import pymupdf
 NOISE = re.compile(r'^(Reprint \d{4}-\d{2}|SCIENCE|SOUND|OUND|\d{1,3})$', re.I)
 
-def extract_pages(pdf):
-    pages = []
+def iter_pages(pdf):
+    characters = 0
     try:
         with pymupdf.open(pdf) as doc:
             for n, page in enumerate(doc, 1):
@@ -20,9 +20,14 @@ def extract_pages(pdf):
                         if line and not NOISE.fullmatch(line) and (not lines or line != lines[-1]):
                             lines.append(line)
                 if lines:
-                    pages.append({'page': n, 'text': '\n'.join(lines)})
+                    text = '\n'.join(lines)
+                    characters += len(text)
+                    yield {'page': n, 'text': text}
     except Exception as e:
         raise ValueError('Unreadable PDF') from e
-    if sum(len(p['text']) for p in pages) < 200:
+    if characters < 200:
         raise ValueError('No extractable text; scanned PDFs require OCR (not supported).')
-    return pages
+
+
+def extract_pages(pdf):
+    return list(iter_pages(pdf))

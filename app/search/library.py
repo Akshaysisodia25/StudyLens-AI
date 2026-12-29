@@ -1,3 +1,6 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from app.processing.streams import Oversized, batches, stage
 import hashlib
 import json
 import re
@@ -24,6 +27,35 @@ def database(source, root):
     return db
 
 
+def index_file(db, source, f, download):
+    with TemporaryDirectory() as temp:
+        path = Path(temp) / ('document.' + f.kind)
+        stream = download(f)
+        try:
+            stage(path, stream)
+        except Oversized:
+            return 'oversized'
+        finally:
+            if hasattr(stream, 'close'):
+                stream.close()
+
+        parts = batches(chunks(f.kind, path), 32)
+        written = False
+        while True:
+            try:
+                batch = next(parts, None)
+            except Exception as exc:
+                # Parsing can fail after earlier pages were inserted.
+                db.execute('DELETE FROM chunks WHERE doc_id=?', (f.id,))
+                return str(exc) if str(exc) in ('locked', 'oversized') else 'unreadable'
+            if batch is None:
+                return None if written else 'empty or needs OCR'
+            rows = ((f.id, f.name, f.revision, source, page, text, vector)
+                    for (page, text), vector in zip(batch, vectors(batch), strict=True))
+            db.executemany('INSERT INTO chunks VALUES (?,?,?,?,?,?,?)', rows)
+            written = True
+
+
 def sync(source, root, entries):
     with sync_lock, closing(database(source, root)) as db, db:
         old = dict(db.execute('SELECT DISTINCT doc_id, revision FROM chunks'))
@@ -41,19 +73,10 @@ def sync(source, root, entries):
             elif f.size > C.MAX_BYTES:
                 reason = 'oversized'
             else:
-                raw = download(f)
-                try:
-                    parts = list(chunks(f.kind, raw))
-                    if not parts:
-                        reason = 'empty or needs OCR'
-                except Exception as exc:
-                    reason = 'locked' if str(exc) == 'locked' else 'unreadable'
+                reason = index_file(db, source, f, download)
             if reason:
                 skipped.append({'file': f.name, 'reason': reason})
                 continue
-            rows = [(f.id, f.name, f.revision, source, page, text, vector)
-                    for (page, text), vector in zip(parts, vectors(parts), strict=True)]
-            db.executemany('INSERT INTO chunks VALUES (?,?,?,?,?,?,?)', rows)
             updated += 1
         db.executemany('DELETE FROM chunks WHERE doc_id=?', [(k,) for k in old])
         count = db.execute('SELECT count(*) FROM chunks').fetchone()[0]

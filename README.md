@@ -54,6 +54,12 @@ On macOS you can run `./Start-StudyLens.command` instead of the last command aft
 
 Open [Drive Q&A](http://127.0.0.1:8011/drive), click **Sync documents**, then choose **Refund policy**. Open **Sources** to review skipped files or restrict a question to one exact filename. Run sync again after editing, renaming or removing files in Drive.
 
+### Large PDF support
+
+Both the chapter uploader and Drive sync accept files up to **100 MB** (104,857,600 bytes) per file, inclusive. Larger direct uploads return HTTP 413. Drive lists oversized files as skipped and continues processing the rest of the folder.
+
+StudyLens copies files to temporary storage in 1 MiB blocks and extracts PDF text one page at a time. The chapter tutor embeds up to 16 chunks per batch and publishes its index only after all batches finish. Drive sync saves up to 32 chunks per batch in a SQLite transaction. Allow enough free disk space for the temporary PDF and the resulting index. Scanned pages still require OCR.
+
 ### API examples
 
 Run these in a second terminal while the server is running. [Interactive API documentation](http://127.0.0.1:8011/docs) lists the request fields.
@@ -94,7 +100,7 @@ python -m pytest -q
 python -m scripts.check_nimbus "$HOME/Downloads/nimbus_sample_data.zip"
 ```
 
-The test suite passed all 7 tests. The [Nimbus check](scripts/check_nimbus.py) verified 11 source or refusal cases and simulated an edit, rename and deletion. To repeat those changes in Drive, upload the replacement refund PDF as a new version, rename the IT SOP to `SOP-SEC-014.txt`, and move the leave policy to trash. Sync and verify the 10-day refund window, new citation name and removal of leave results.
+The test suite passed all 10 tests. The [Nimbus check](scripts/check_nimbus.py) verified 11 source or refusal cases and simulated an edit, rename and deletion. To repeat those changes in Drive, upload the replacement refund PDF as a new version, rename the IT SOP to `SOP-SEC-014.txt`, and move the leave policy to trash. Sync and verify the 10-day refund window, new citation name and removal of leave results.
 
 For a separate offline preview, use a free port. This mode returns keyword excerpts without connecting to Google or running the LLM.
 

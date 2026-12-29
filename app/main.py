@@ -1,7 +1,8 @@
 from .api.drive import router as drive_router
 import tempfile, uuid
 from pathlib import Path
-import httpx, numpy as np
+import httpx
+from .processing.streams import BLOCK, Oversized, batches, stage
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -27,25 +28,41 @@ def health():
 def upload(file: UploadFile = File(...)):
     if not (file.filename or '').lower().endswith('.pdf'):
         raise HTTPException(400,'Only PDF files accepted')
-    data = file.file.read(C.MAX_BYTES+1)
-    if len(data)>C.MAX_BYTES:
-        raise HTTPException(413,'PDF exceeds 20 MB')
-    if not data.startswith(b'%PDF-'):
-        raise HTTPException(400,'File is not a real PDF')
-    with tempfile.TemporaryDirectory() as d:
-        path = Path(d)/'upload.pdf'; path.write_bytes(data)
-        try:
-            pages = extract.extract_pages(path)
-        except ValueError as e:
-            raise HTTPException(422,str(e)) from e
-    chunks = chunker.chunk_pages(pages)
-    if not chunks:
-        raise HTTPException(422,'No usable text')
-    vectors = np.vstack([llm.embed(['search_document: '+c['text'] for c in chunks[i:i+16]]) for i in range(0,len(chunks),16)])
+    if file.size is not None and file.size > C.MAX_BYTES:
+        raise HTTPException(413, 'PDF exceeds 100 MB')
     topic = uuid.uuid4().hex[:12]
-    items = images.available(pages)
-    store.save(topic,chunks,vectors,items)
-    return {'topicId':topic,'pages':len(pages),'chunks':len(chunks),'images':len(items),'dry_run':C.FAKE}
+    page_count = 0
+    items = []
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / 'upload.pdf'
+
+        def pages():
+            nonlocal page_count
+            # Track diagram eligibility without keeping all the chapter text.
+            keywords = set()
+            for page in extract.iter_pages(path):
+                page_count += 1
+                text = page['text'].lower()
+                keywords.update(word for word in images.SOUND_WORDS if word in text)
+                yield page
+            if keywords == images.SOUND_WORDS:
+                items.extend(images.sound_items())
+
+        def embedded():
+            for batch in batches(chunker.iter_chunks(pages()), 16):
+                yield batch, llm.embed(['search_document: ' + c['text'] for c in batch])
+
+        try:
+            stage(path, iter(lambda: file.file.read(BLOCK), b''))
+            with path.open('rb') as pdf:
+                if pdf.read(5) != b'%PDF-':
+                    raise HTTPException(400, 'File is not a real PDF')
+            count = store.save_batches(topic, embedded(), items)
+        except Oversized as e:
+            raise HTTPException(413, 'PDF exceeds 100 MB') from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+    return {'topicId':topic,'pages':page_count,'chunks':count,'images':len(items),'dry_run':C.FAKE}
 
 class ChatIn(BaseModel):
     topicId: str

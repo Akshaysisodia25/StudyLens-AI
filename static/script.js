@@ -105,8 +105,8 @@ function clearChat(){
 $('reset').onclick=()=>{clearChat();question.value='';question.focus()}
 async function load(file){
   if(busy)return
-  if(!drive&&(!file||!/[.]pdf$/i.test(file.name)||file.size>20*1024*1024)){
-    showStatus('Choose a PDF up to 20 MB.')
+  if(!drive&&(!file||!/[.]pdf$/i.test(file.name)||file.size>100*1024*1024)){
+    showStatus('Choose a PDF up to 100 MB.')
     return
   }
   dialog.close()

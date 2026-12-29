@@ -2,11 +2,18 @@ import json, re
 import numpy as np
 from . import config as C, llm
 
+SOUND_WORDS = {'sound', 'vibration', 'frequency', 'rarefaction'}
+
+
 def available(pages):
     # The supplied diagram collection belongs to the Sound chapter only.
     text = ' '.join(p['text'] for p in pages).lower()
-    if not all(word in text for word in ('sound','vibration','frequency','rarefaction')):
+    if not all(word in text for word in SOUND_WORDS):
         return []
+    return sound_items()
+
+
+def sound_items():
     items = json.loads((C.ROOT/'data/images.json').read_text())
     return [{**i,'url':'/static/images/'+i['filename']} for i in items if (C.ROOT/'static/images'/i['filename']).is_file()]
 
